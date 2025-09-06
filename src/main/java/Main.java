@@ -1,21 +1,26 @@
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 public class Main {
 
-    public static void main(String[] args) throws InterruptedException {
+    public static void main(String[] args) throws Exception {
         String[] texts = new String[25];
         for (int i = 0; i < texts.length; i++) {
             texts[i] = generateText("aab", 30_000);
         }
 
-        List<Thread> threads = new ArrayList<>();
+        List<Future<Integer>> tasks = new ArrayList<>();
+
+        ExecutorService es = Executors.newCachedThreadPool();
 
         long startTs = System.currentTimeMillis(); // start time
 
         for (String text : texts) {
-            Thread thread = new Thread(
+            Future<Integer> task = es.submit(
                     () -> {
                         int maxSize = 0;
                         for (int i = 0; i < text.length(); i++) {
@@ -36,17 +41,27 @@ public class Main {
                             }
                         }
                         System.out.println(text.substring(0, 100) + " -> " + maxSize);
+
+                        return maxSize;
                     }
             );
 
-            thread.start();
-
-            threads.add(thread);
+            tasks.add(task);
         }
 
-        for (Thread thread : threads) {
-            thread.join(); // зависаем, ждём когда поток объект которого лежит в thread завершится
+        int max = 0;
+
+        for (Future<Integer> task : tasks) {
+            int res = task.get();
+
+            if (res > max) {
+                max = res;
+            }
         }
+
+        es.close();
+
+        System.out.printf("максимальная длина: %d\n", max);
 
         long endTs = System.currentTimeMillis(); // end time
 
